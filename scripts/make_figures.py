@@ -102,7 +102,7 @@ def fig_atmo(conn) -> None:
     ax.set_xlim(0, 100)
     ax.set_xlabel("% des jours")
     ax.grid(axis="y", visible=False)
-    ax.set_title("Indice ATMO journalier - Le Havre (stations de référence et capteurs Aeria)")
+    ax.set_title("Indice ATMO journalier - Le Havre (réel) et Mostaganem (capteurs simulés)")
     ax.legend(ncol=len(share.columns), loc="upper center", bbox_to_anchor=(0.5, -0.22), fontsize=9)
     save(fig, "03_indice_atmo.png")
 
@@ -153,7 +153,7 @@ def fig_sensors(conn) -> None:
                                        (False, "Capteurs Aeria (simulés)")]):
         g = df[df.is_reference == ref]
         ax.plot(g["day"], g["pm25"].astype(float), color=SERIES[i], label=label)
-    ax.set_title("PM2.5 journalier au Havre - capteurs simulés vs mesures réelles (µg/m³)")
+    ax.set_title("PM2.5 journalier - capteurs simulés (Mostaganem) vs stations du Havre (µg/m³)")
     ax.legend(loc="upper left")
     save(fig, "05_capteurs_vs_reference.png")
 
