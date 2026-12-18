@@ -42,7 +42,7 @@ ozone was the pollutant responsible on 55 % of the days. Full analysis (in Frenc
 | Source | What | Licence |
 |---|---|---|
 | [LCSQA / Geod'air – real-time data](https://www.data.gouv.fr/fr/datasets/donnees-temps-reel-de-mesure-des-concentrations-de-polluants-atmospheriques-reglementes-1/) | hourly NO₂, O₃, PM10, PM2.5, SO₂ of every regulatory station in France | Licence Ouverte 2.0 |
-| [aeria-iot-sensors](https://github.com/brinis-aya/aeria-iot-sensors) | 15-min readings of the Aeria sensors (simulated around Le Havre) | MIT |
+| [aeria-iot-sensors](https://github.com/brinis-aya/aeria-iot-sensors) | 15-min readings of the Aeria sensors (simulated around Mostaganem, Algeria) | MIT |
 
 Only the selected agencies (default: `ATMO NORMANDIE`) are kept from each daily national file, and the
 filtered rows are cached gzip-compressed, so a full year takes 47 MB instead of 4.5 GB.

@@ -16,7 +16,8 @@ l'analyse et à l'apprentissage (module 3). Ce module construit donc un **ETL** 
 - **Transformation** avec pandas : agrégation horaire, dédoublonnage, contrôle qualité, calcul de l'**indice ATMO** ;
 - **Chargement** dans un **entrepôt PostgreSQL en étoile**, de façon idempotente et traçable.
 
-Le périmètre retenu est la **Normandie** (Le Havre en particulier, cohérent avec le module 1), sur
+Les capteurs Aeria sont simulés à **Mostaganem** (module 1). Aucune donnée ouverte de qualité de l'air
+n'étant publiée pour Mostaganem, les données réelles de référence viennent de la **Normandie** (Le Havre en particulier), sur
 **un an** : du 1er novembre 2025 au 11 novembre 2026.
 
 ## 2. Sources de données

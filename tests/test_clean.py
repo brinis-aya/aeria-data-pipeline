@@ -83,7 +83,7 @@ def test_series_are_flagged_independently():
 
 def test_to_hourly_applies_75_percent_rule():
     ts = pd.date_range("2026-01-01", periods=8, freq="15min", tz="UTC")
-    df = pd.DataFrame({"measured_at": ts, "station_code": "LH-001", "pollutant": "pm25", "source": "aeria-iot",
+    df = pd.DataFrame({"measured_at": ts, "station_code": "MG-001", "pollutant": "pm25", "source": "aeria-iot",
                        "value": [10, 12, 14, 16, 20, np.nan, np.nan, np.nan], "validity": 1})
     df["valid"] = df.value.notna()
     out = clean.to_hourly(df).sort_values("measured_at")

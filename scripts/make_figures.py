@@ -83,7 +83,7 @@ def fig_atmo(conn) -> None:
     df = q(conn, """
         SELECT s.station_name, f.atmo_label, count(*) AS days
         FROM dw.fact_daily_index f JOIN dw.dim_station s USING (station_key)
-        WHERE s.station_code IN ('FR05089','FR05090','FR05037','LH-001','LH-002','LH-003')
+        WHERE s.station_code IN ('FR05089','FR05090','FR05037','MG-001','MG-002','MG-003')
               AND f.n_pollutants >= 2
         GROUP BY 1, 2""")
     pivot = df.pivot(index="station_name", columns="atmo_label", values="days").fillna(0)

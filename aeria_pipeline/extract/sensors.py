@@ -46,7 +46,7 @@ def to_long(wide: pd.DataFrame, sensors: pd.DataFrame) -> pd.DataFrame:
         "station_code": long["sensor_id"],
         "station_name": long.get("name"),
         "agency": "AERIA",
-        "zone": "LE HAVRE",
+        "zone": "MOSTAGANEM",
         "area_type": long.get("environment"),
         "influence": "Capteur basse coût",
         "pollutant": long["pollutant"],
