@@ -144,7 +144,7 @@ def fig_sensors(conn) -> None:
         SELECT date_trunc('day', ts_utc)::date AS day, is_reference, avg(value) AS pm25
         FROM dw.v_measurement
         WHERE pollutant = 'pm25' AND usable
-          AND (station_code LIKE 'LH-%' OR station_code IN ('FR05089','FR05090'))
+          AND (station_code LIKE 'MG-%' OR station_code IN ('FR05089','FR05090'))
           AND ts_utc >= '2026-07-15'
         GROUP BY 1, 2 ORDER BY 1""")
     df["day"] = pd.to_datetime(df["day"])
