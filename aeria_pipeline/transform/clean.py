@@ -45,10 +45,12 @@ def to_hourly(df: pd.DataFrame, cfg: CleaningConfig = CleaningConfig(), expected
     An hour is only valid if at least ``min_hourly_coverage`` of the expected readings are
     present - the same 75 % rule as the regulatory networks.
     """
-    df = df.copy()
-    df["hour"] = df["measured_at"].dt.floor("h")
+    if df.empty:
+        return df.copy()
+    # A reading delivered twice (export pages overlap) must count once in the mean and the coverage.
+    good = df[df["valid"]].drop_duplicates(KEY + ["measured_at"], keep="last")
+    good = good.assign(hour=good["measured_at"].dt.floor("h"))
     meta = [c for c in df.columns if c not in ("measured_at", "hour", "value", "valid", "validity")]
-    good = df[df["valid"]]
     agg = good.groupby(meta + ["hour"], dropna=False)["value"].agg(["mean", "count"]).reset_index()
     agg["valid"] = agg["count"] >= np.ceil(cfg.min_hourly_coverage * expected_per_hour)
     agg = agg.rename(columns={"hour": "measured_at", "mean": "value"}).drop(columns="count")
