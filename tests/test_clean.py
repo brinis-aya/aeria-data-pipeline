@@ -96,3 +96,12 @@ def test_quality_report_sums_to_100():
     values[20] = 180.0
     rep = clean.quality_report(clean.clean(series(values)))
     assert abs(rep[list(clean.FLAGS)].sum(axis=1).iloc[0] - 100) < 0.01
+
+
+def test_completeness_counts_usable_hours_and_the_longest_gap():
+    df = series(noisy(24))
+    df.loc[2, "valid"] = False
+    df = df.drop(index=[10, 11, 12])
+    r = clean.completeness(clean.clean(df)).iloc[0]
+    assert (r.expected_hours, r.usable_hours, r.longest_gap_h) == (24, 20, 3)
+    assert r.completeness_pct == 83.33
