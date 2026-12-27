@@ -1,6 +1,8 @@
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pandas as pd
+import pytest
+import requests
 
 from aeria_pipeline.extract import lcsqa
 
@@ -64,3 +66,90 @@ def test_cache_round_trip(tmp_path):
     assert Session.calls == 1  # second read comes from the gzip cache
     assert second.valid.tolist() == first.valid.tolist() == [True, False]
     assert second.station_code.iloc[0] == "FR05089"
+
+
+class FakeSession:
+    """Plays a list of responses: bytes = 200 with that body, int = status code, exception = raised."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def get(self, url, timeout):
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        resp = requests.Response()
+        resp.status_code = answer if isinstance(answer, int) else 200
+        resp._content = answer if isinstance(answer, bytes) else b""
+        return resp
+
+
+@pytest.fixture
+def sleeps(monkeypatch):
+    calls = []
+    monkeypatch.setattr(lcsqa.time, "sleep", calls.append)
+    return calls
+
+
+DAY = date(2026, 11, 11)
+
+
+def test_cache_is_not_shared_between_filters(tmp_path):
+    body = csv(row(), row(agency="AIRPARIF", site="FR04143"))
+    airparif = lcsqa.LcsqaFilter(agencies=("AIRPARIF",))
+    lcsqa.fetch_day(DAY, tmp_path, session=FakeSession(body))
+    df = lcsqa.fetch_day(DAY, tmp_path, airparif, session=FakeSession(body))
+    assert df.agency.tolist() == ["AIRPARIF"]
+    # both are now cached side by side, the default one under its historical name
+    assert (tmp_path / "FR_E2_2026-11-11.csv.gz").exists()
+    assert lcsqa.fetch_day(DAY, tmp_path, session=FakeSession()).agency.tolist() == ["ATMO NORMANDIE"]
+    assert lcsqa.fetch_day(DAY, tmp_path, airparif, session=FakeSession()).agency.tolist() == ["AIRPARIF"]
+
+
+def test_cache_does_not_depend_on_the_agency_order(tmp_path):
+    a = lcsqa._cache_path(tmp_path, DAY, lcsqa.LcsqaFilter(agencies=("AIRPARIF", "ATMO NORMANDIE")))
+    b = lcsqa._cache_path(tmp_path, DAY, lcsqa.LcsqaFilter(agencies=("ATMO NORMANDIE", "AIRPARIF")))
+    assert a == b
+
+
+def test_unfinished_day_is_not_cached(tmp_path):
+    today = datetime.now(timezone.utc).date()
+    first = lcsqa.fetch_day(today, tmp_path, session=FakeSession(csv(row())))
+    second = lcsqa.fetch_day(today, tmp_path, session=FakeSession(csv(row(), row(site="FR05090"))))
+    assert (len(first), len(second)) == (1, 2)
+
+
+def test_missing_file_is_not_retried(tmp_path, sleeps):
+    assert lcsqa.fetch_day(DAY, tmp_path, session=FakeSession(404)) is None
+    assert sleeps == [] and not list(tmp_path.iterdir())
+
+
+def test_download_is_retried_after_errors(tmp_path, sleeps):
+    session = FakeSession(requests.ConnectionError("down"), 503, csv(row()))
+    assert len(lcsqa.fetch_day(DAY, tmp_path, session=session)) == 1
+    assert sleeps == [2, 4]
+
+
+def test_download_gives_up_without_caching(tmp_path, sleeps):
+    assert lcsqa.fetch_day(DAY, tmp_path, session=FakeSession(500, 500, 500)) is None
+    assert sleeps == [2, 4]  # no pointless wait after the last attempt
+    assert not list(tmp_path.iterdir())
+
+
+def test_day_without_matching_rows_survives_the_cache(tmp_path):
+    first = lcsqa.fetch_day(DAY, tmp_path, session=FakeSession(csv(row(agency="AIRPARIF"))))
+    assert first.empty and lcsqa.fetch_day(DAY, tmp_path, session=FakeSession()).empty
+
+
+def test_fetch_range_includes_both_ends_and_skips_missing_days(tmp_path, monkeypatch):
+    asked = []
+
+    def fake(day, cache_dir, flt, session):
+        asked.append(day.day)
+        return None if day.day == 2 else lcsqa.parse(csv(row(start=f"2026/11/0{day.day} 05:00:00")))
+
+    monkeypatch.setattr(lcsqa, "fetch_day", fake)
+    df = lcsqa.fetch_range(date(2026, 11, 1), date(2026, 11, 3), tmp_path)
+    assert asked == [1, 2, 3]
+    assert df.measured_at.dt.day.tolist() == [1, 3]
+    assert lcsqa.fetch_range(date(2026, 11, 2), date(2026, 11, 2), tmp_path).empty

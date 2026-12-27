@@ -9,11 +9,12 @@ filtered rows are cached, gzip-compressed.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import logging
 import time
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -87,8 +88,13 @@ def parse(raw: bytes | str, flt: LcsqaFilter = LcsqaFilter()) -> pd.DataFrame:
     return out.reset_index(drop=True)
 
 
-def _cache_path(cache_dir: Path, day: date) -> Path:
-    return cache_dir / f"FR_E2_{day.isoformat()}.csv.gz"
+def _cache_path(cache_dir: Path, day: date, flt: LcsqaFilter) -> Path:
+    """Only filtered rows are cached, so another filter needs another file (default: plain name)."""
+    suffix = ""
+    if flt != LcsqaFilter():
+        key = repr((sorted(flt.agencies), sorted(flt.pollutants)))
+        suffix = "_" + hashlib.sha256(key.encode()).hexdigest()[:8]
+    return cache_dir / f"FR_E2_{day.isoformat()}{suffix}.csv.gz"
 
 
 def _read_cache(path: Path) -> pd.DataFrame:
@@ -104,7 +110,7 @@ def fetch_day(day: date, cache_dir: Path, flt: LcsqaFilter = LcsqaFilter(),
               session: requests.Session | None = None, retries: int = 3) -> pd.DataFrame | None:
     """Return the filtered rows of one day, downloading them if they are not cached yet."""
     cache_dir.mkdir(parents=True, exist_ok=True)
-    path = _cache_path(cache_dir, day)
+    path = _cache_path(cache_dir, day, flt)
     if path.exists():
         return _read_cache(path)
 
@@ -118,11 +124,13 @@ def fetch_day(day: date, cache_dir: Path, flt: LcsqaFilter = LcsqaFilter(),
                 return None
             resp.raise_for_status()
             df = parse(resp.content, flt)
-            df.to_csv(path, index=False, compression="gzip")
+            if day < datetime.now(timezone.utc).date():  # today's file is still being filled
+                df.to_csv(path, index=False, compression="gzip")
             return df
         except requests.RequestException as exc:
             log.warning("Download of %s failed (attempt %d/%d): %s", day, attempt, retries, exc)
-            time.sleep(2 * attempt)
+            if attempt < retries:
+                time.sleep(2 * attempt)
     return None
 
 
