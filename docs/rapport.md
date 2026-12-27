@@ -215,16 +215,21 @@ réglementaires réelles**.
 
 ## 8. Tests et intégration continue
 
-35 tests pytest :
+57 tests pytest :
 
 - **extraction** : filtrage réseau / polluant / type de valeur, virgule décimale, UTC, codes de validité,
-  aller-retour par le cache sans second téléchargement ;
+  aller-retour par le cache sans second téléchargement, cache distinct par sélection de réseaux, jour en
+  cours jamais mis en cache, reprises après erreur réseau ;
+- **capteurs** : passage au format long, période sans mesure, pagination de l'API avec recouvrement, mesure
+  reçue deux fois comptée une seule fois ;
 - **nettoyage** : détection d'un pic, non-détection d'un petit saut, capteur figé, zéros répétés non
   signalés, négatifs, hors plage, doublons, indépendance des séries, règle des 75 % ;
 - **indice ATMO** : 14 cas aux bornes des seuils (10 → Bon, 10,6 → Moyen…), moyenne contre maximum,
   minimum de 18 h, jour local ;
-- **entrepôt** : clés et heure locale au changement d'heure, et un test d'intégration PostgreSQL qui
-  charge deux fois les mêmes données et vérifie l'absence de doublons.
+- **entrepôt** : clés et heure locale au changement d'heure, coordonnées des capteurs, et deux tests
+  d'intégration PostgreSQL : charger deux fois les mêmes données ne crée pas de doublons, et un chargement
+  en échec est tracé `failed` sans laisser de données ;
+- **ligne de commande** : rapports CSV sans entrepôt, source capteurs indisponible, arguments refusés.
 
 GitHub Actions lance ces tests avec un conteneur PostgreSQL, puis un run réel sur les derniers jours
 publiés, tous les matins.

@@ -29,7 +29,7 @@ loads everything into a **PostgreSQL star-schema warehouse**.
 | Daily ATMO indices | **13,543** station-days (8,222 with ≥ 3 pollutants) |
 | Full-year run | 2 min 26 s (extract 3 s from cache, transform 3 s, load 2 min 17 s) |
 | Re-run of a period | idempotent: same row counts, values updated in place |
-| Tests | 35 (pytest), including a PostgreSQL integration test in CI |
+| Tests | 57 (pytest), including two PostgreSQL integration tests in CI |
 
 <p align="center"><img src="docs/figures/02_profil_no2.png" width="640" alt="NO2 daily profile, working days vs weekend"></p>
 
@@ -46,6 +46,9 @@ ozone was the pollutant responsible on 55 % of the days. Full analysis (in Frenc
 
 Only the selected agencies (default: `ATMO NORMANDIE`) are kept from each daily national file, and the
 filtered rows are cached gzip-compressed, so a full year takes 47 MB instead of 4.5 GB.
+Each agency selection has its own cache files, and the current day is never cached because its file is
+still being filled. If you used `--agency` before 27 December 2026, delete the cache folder once: older
+versions could mix up selections.
 
 ## Cleaning
 
@@ -95,7 +98,7 @@ Requirements: Python 3.11+ (CI: 3.12), Docker for the warehouse.
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                            # 35 tests (the warehouse one is skipped without a DB)
+pytest                                            # 57 tests (the 2 that need PostgreSQL are skipped without a DB)
 aeria-pipeline run --sources lcsqa --start 2026-10-01 --end 2026-10-07 --no-load   # real open data -> out/*.csv
 ```
 
@@ -115,7 +118,7 @@ With module 1 running (`docker compose up` in `aeria-iot-sensors`), add `aeria-i
 
 ```bash
 pytest                                            # unit tests
-DW_TEST_URL=postgresql://aeria:aeria@127.0.0.1:5441/aeria pytest   # + warehouse integration test
+DW_TEST_URL=postgresql://aeria:aeria@127.0.0.1:5441/aeria pytest   # + warehouse integration tests
 ```
 
 CI runs the tests against a PostgreSQL service container and, every morning, an end-to-end run on the
