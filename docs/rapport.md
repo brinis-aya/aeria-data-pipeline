@@ -67,7 +67,7 @@ extract/sensors.py ┘    horaire, drapeaux       indice journalier     dimensio
   au lieu de 4,5 Go). Une relance ne retélécharge rien ; un jour en erreur (502, timeout) est retenté
   3 fois puis repris au lancement suivant.
 - **CLI** : `aeria-pipeline run --start … --end … --sources lcsqa aeria-iot`, avec `--no-load` pour
-  produire uniquement les rapports CSV (qualité, complétude, indice).
+  produire uniquement les rapports CSV (qualité, complétude, validation, indice).
 - **Planification** : la CI GitHub Actions exécute chaque matin un run de bout en bout sur les derniers
   jours publiés, ce qui détecte aussi un changement de format de la source.
 
@@ -211,11 +211,17 @@ novembre. C'est attendu : le simulateur suit un modèle saisonnier, pas la mét�
 montre la limite des données simulées et justifie que le module 3 soit entraîné sur les **mesures
 réglementaires réelles**.
 
+**Validation du lot.** Les drapeaux ne décrivent que les lignes présentes. Avant le chargement, chaque série
+est donc aussi comparée à la **période demandée** : plus de 25 % d'heures absentes ou invalides, ou au moins
+une valeur hors plage, donne un avertissement et une ligne dans `out/validation.csv`. Un jour sans aucune
+donnée d'une source est signalé à part. Ces contrôles n'arrêtent pas le run : une station en panne ne doit
+pas bloquer le chargement des autres.
+
 ![Capteurs contre référence](figures/05_capteurs_vs_reference.png)
 
 ## 8. Tests et intégration continue
 
-57 tests pytest :
+67 tests pytest :
 
 - **extraction** : filtrage réseau / polluant / type de valeur, virgule décimale, UTC, codes de validité,
   aller-retour par le cache sans second téléchargement, cache distinct par sélection de réseaux, jour en
@@ -224,6 +230,8 @@ réglementaires réelles**.
   reçue deux fois comptée une seule fois ;
 - **nettoyage** : détection d'un pic, non-détection d'un petit saut, capteur figé, zéros répétés non
   signalés, négatifs, hors plage, doublons, indépendance des séries, règle des 75 % ;
+- **validation** : heures absentes en début et en fin de période, valeurs vides, hors plage, seuil de 75 %
+  exact, jour entier sans données, heures à venir non attendues ;
 - **indice ATMO** : 14 cas aux bornes des seuils (10 → Bon, 10,6 → Moyen…), moyenne contre maximum,
   minimum de 18 h, jour local ;
 - **entrepôt** : clés et heure locale au changement d'heure, coordonnées des capteurs, et deux tests

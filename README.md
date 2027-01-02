@@ -29,7 +29,7 @@ loads everything into a **PostgreSQL star-schema warehouse**.
 | Daily ATMO indices | **13,543** station-days (8,222 with ≥ 3 pollutants) |
 | Full-year run | 2 min 26 s (extract 3 s from cache, transform 3 s, load 2 min 17 s) |
 | Re-run of a period | idempotent: same row counts, values updated in place |
-| Tests | 57 (pytest), including two PostgreSQL integration tests in CI |
+| Tests | 67 (pytest), including two PostgreSQL integration tests in CI |
 
 <p align="center"><img src="docs/figures/02_profil_no2.png" width="640" alt="NO2 daily profile, working days vs weekend"></p>
 
@@ -66,6 +66,23 @@ was excluded:
 
 Sensor readings are first averaged per hour with the regulatory 75 % coverage rule (≥ 3 of 4 readings).
 
+## Validation
+
+Flags only describe rows that exist. Before the load, each series (source × station × pollutant) is also
+compared with the **requested period**, to catch a day that could not be downloaded or a station that
+stopped publishing. The result goes to `out/validation.csv`, and problems are logged as warnings:
+
+| Status | Rule |
+|---|---|
+| `missing` | more than 25 % of the expected hours are absent or `invalid` (the 75 % coverage rule) |
+| `range` | at least one value outside the physical limits above |
+| `missing+range` | both |
+| `ok` | neither |
+
+A day without a single row from a source gets its own warning. Nothing here stops the run: one broken
+station must not block the others. Example, 26 December 2026 → 1 January 2027: 7 of 89 series are
+reported, because FR25036 published no valid value all week and FR05087 lacks 41 % of its PM hours.
+
 ## ATMO index
 
 Implemented from the French decree of 10 July 2020 (in force since 2021): six levels from *Bon* to
@@ -98,7 +115,7 @@ Requirements: Python 3.11+ (CI: 3.12), Docker for the warehouse.
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                            # 57 tests (the 2 that need PostgreSQL are skipped without a DB)
+pytest                                            # 67 tests (the 2 that need PostgreSQL are skipped without a DB)
 aeria-pipeline run --sources lcsqa --start 2026-10-01 --end 2026-10-07 --no-load   # real open data -> out/*.csv
 ```
 
@@ -131,6 +148,7 @@ aeria_pipeline/
   extract/lcsqa.py      download, filter and cache the daily national files
   extract/sensors.py    read the Aeria sensors (database or REST export)
   transform/clean.py    hourly aggregation, quality flags, completeness
+  transform/validate.py missing hours and days, implausible values, per series
   transform/atmo.py     ATMO sub-indices and daily index
   load/warehouse.py     dimensions, COPY-based fact upserts, run lineage
   cli.py                aeria-pipeline run | init-db
