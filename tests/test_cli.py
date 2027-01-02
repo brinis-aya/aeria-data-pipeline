@@ -23,9 +23,17 @@ def run_cli(monkeypatch, tmp_path):
 def test_no_load_writes_the_reports_and_never_connects(run_cli, monkeypatch):
     monkeypatch.setattr(warehouse, "connect", lambda dsn: pytest.fail("--no-load must not connect"))
     out = run_cli(series(noisy()), "--no-load")
-    assert sorted(p.name for p in out.iterdir()) == ["completeness.csv", "daily_atmo_index.csv", "quality_report.csv"]
+    assert sorted(p.name for p in out.iterdir()) == ["completeness.csv", "daily_atmo_index.csv", "quality_report.csv",
+                                                     "validation.csv"]
     assert pd.read_csv(out / "quality_report.csv").loc[0, "rows"] == 48
     assert pd.read_csv(out / "daily_atmo_index.csv").atmo_label.isin(["Bon", "Moyen"]).all()
+
+
+def test_incomplete_data_is_reported_but_does_not_stop_the_run(run_cli, caplog):
+    out = run_cli(series(noisy(24)), "--no-load")  # the second day could not be downloaded
+    assert "no lcsqa data at all on 1 day(s): 2026-01-02" in caplog.text
+    assert "1 of 1 series with a warning" in caplog.text
+    assert pd.read_csv(out / "validation.csv").loc[0, ["absent_hours", "status"]].tolist() == [24, "missing"]
 
 
 def test_nothing_extracted_stops_with_a_message(run_cli):

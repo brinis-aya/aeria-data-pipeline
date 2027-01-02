@@ -16,7 +16,7 @@ import pandas as pd
 
 from aeria_pipeline.extract import lcsqa, sensors
 from aeria_pipeline.load import warehouse
-from aeria_pipeline.transform import atmo, clean
+from aeria_pipeline.transform import atmo, clean, validate
 
 log = logging.getLogger("aeria_pipeline")
 
@@ -45,6 +45,16 @@ def extract(args) -> tuple[pd.DataFrame, pd.DataFrame | None]:
     return (pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()), sensor_meta
 
 
+def log_validation(checks: pd.DataFrame, gaps: dict[str, list[date]]) -> None:
+    for source, days in gaps.items():
+        log.warning("Validation: no %s data at all on %d day(s): %s", source, len(days), ", ".join(map(str, days)))
+    bad = checks[checks["status"] != "ok"]
+    if bad.empty:
+        log.info("Validation: %d series checked, no warning", len(checks))
+    else:
+        log.warning("Validation: %d of %d series with a warning:\n%s", len(bad), len(checks), bad.to_string(index=False))
+
+
 def run(args) -> None:
     t0 = time.perf_counter()
     raw, sensor_meta = extract(args)
@@ -53,6 +63,8 @@ def run(args) -> None:
     t_extract = time.perf_counter()
 
     cleaned = clean.clean(raw)
+    checks = validate.validate(cleaned, args.start, args.end)
+    log_validation(checks, validate.missing_days(cleaned, args.start, args.end, args.sources))
     daily = atmo.daily_index(cleaned)
     t_transform = time.perf_counter()
 
@@ -61,6 +73,7 @@ def run(args) -> None:
     report = clean.quality_report(cleaned)
     report.to_csv(out / "quality_report.csv", index=False)
     clean.completeness(cleaned).to_csv(out / "completeness.csv", index=False)
+    checks.to_csv(out / "validation.csv", index=False)
     daily.to_csv(out / "daily_atmo_index.csv", index=False)
     log.info("Quality report:\n%s", report.to_string(index=False))
 
